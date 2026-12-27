@@ -157,6 +157,7 @@ public final class MainActivity extends Activity {
     }
     private String normalizeVoiceCommand(String raw) {
         String s=raw==null?"":raw.toLowerCase(Locale.ROOT);
+        s=s.replace("video chrome","open chrome").replace("chrome video","open chrome");
         String[][] words={{"اگلا","next"},{"اگلی","next"},{"پچھلا","previous"},{"پچھلی","previous"},{"روکو","pause"},{"رکو","pause"},{"جاری","resume"},{"چلاؤ","play"},{"چلاو","play"},{"کھولو","open"},{"اوپن","open"},{"تصاویر","pictures"},{"تصویر","pictures"},{"گیلری","gallery"},{"ویڈیو","video"},{"ویڈیوز","videos"},{"گانا","song"},{"گانے","songs"},{"ڈھونڈو","find"},{"تلاش","search"}};
         for(String[] pair:words)s=s.replace(pair[0],pair[1]);
         s=s.replace(" agla "," next ").replace(" aglay "," next ").replace(" pichla "," previous ").replace(" pichlay "," previous ");
@@ -181,9 +182,16 @@ public final class MainActivity extends Activity {
         if(isPrevious(command)){sendMediaKey(KeyEvent.KEYCODE_MEDIA_PREVIOUS,"PREVIOUS MEDIA REQUEST SENT");return;}
         if(command.matches("^(pause|pause music|pause video|stop music|stop video)$")){sendMediaKey(KeyEvent.KEYCODE_MEDIA_PAUSE,"PAUSE REQUEST SENT");return;}
         if(command.matches("^(resume|continue|resume music|resume video)$")){sendMediaKey(KeyEvent.KEYCODE_MEDIA_PLAY,"PLAY REQUEST SENT");return;}
-        if(command.startsWith("play song ")||command.startsWith("play music ")||command.startsWith("play ")){
-            String query=command.replaceFirst("^play (song|music)? ?","").trim();
+        if(command.equals("play game")||command.equals("open game")){
+            status.setText("SAY THE GAME NAME  •  EXAMPLE: PLAY GAME SUBWAY SURFERS");return;
+        }
+        if(command.startsWith("play game ")||command.startsWith("open game ")){
+            command=command.replaceFirst("^(play|open) game ","").trim();
+        } else if(command.startsWith("play song ")||command.startsWith("play music ")){
+            String query=command.replaceFirst("^play (song|music) ","").trim();
             if(!query.isEmpty()){playMusicSearch(query);return;}
+        } else if(command.equals("play")){
+            sendMediaKey(KeyEvent.KEYCODE_MEDIA_PLAY,"PLAY REQUEST SENT");return;
         }
         if(command.startsWith("find video ")||command.startsWith("search video ")||command.startsWith("find ")||command.startsWith("search ")){
             String query=command.replaceFirst("^(find|search) (video )?","").trim();
@@ -192,7 +200,7 @@ public final class MainActivity extends Activity {
         if(command.matches("^(open )?(gallery|photos|pictures|my pictures|photo gallery)$")){openMediaCollection("image");return;}
         if(command.matches("^(open )?(videos|my videos|video files|video gallery)$")){openMediaCollection("video");return;}
         if(command.matches("^(open )?(music player|songs|audio|my music)$")){openMediaCollection("audio");return;}
-        String app=command.replaceFirst("^(open|launch|start|play game|open game) ","").trim();
+        String app=command.replaceFirst("^(open|launch|start|play game|open game|play) ","").trim();
         app=app.replaceFirst("^(my|the) ","").replaceFirst(" app$","").trim();
         if(app.isEmpty()){status.setText("TRY: OPEN GMAIL / PLAY A SONG / FIND VIDEO CATS");return;}
         ResolveInfo best=null; String bestName=null; int bestScore=0; boolean tie=false;
