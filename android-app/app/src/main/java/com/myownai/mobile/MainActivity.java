@@ -33,7 +33,7 @@ import java.util.List;
 import java.util.Locale;
 
 public final class MainActivity extends Activity {
-    private static final int AUDIO_PERMISSION_REQUEST = 41;
+    private static final int AUDIO_PERMISSION_REQUEST = 41;\n    private static final int HANDSFREE_PERMISSION_REQUEST = 42;
     private static final int BG = 0xFF070A12, PANEL = 0xFF111827, BLUE = 0xFF55C8FF, SILVER = 0xFFE7F0FA, MUTED = 0xFF91A3B8;
     private EditText commandInput;
     private TextView status;
@@ -115,6 +115,12 @@ public final class MainActivity extends Activity {
         Button control=action("ENABLE HANDS-FREE PHONE CONTROL",false);
         LinearLayout.LayoutParams controlp=full(dp(48)); controlp.topMargin=dp(9); hero.addView(control,controlp);
         control.setOnClickListener(v->openAccessibilitySettings());
+        Button handsfree=action("START HANDS-FREE MODE  •  HEY MY OWN AI",true);
+        LinearLayout.LayoutParams handsfreep=full(dp(54)); handsfreep.topMargin=dp(10); hero.addView(handsfree,handsfreep);
+        handsfree.setOnClickListener(v->startHandsFreeMode());
+        Button stopHandsfree=action("STOP VOICE CONTROL",false);
+        LinearLayout.LayoutParams stopp=full(dp(46)); stopp.topMargin=dp(7); hero.addView(stopHandsfree,stopp);
+        stopHandsfree.setOnClickListener(v->{stopService(new Intent(this,VoiceControlService.class));status.setText("VOICE CONTROL STOPPED");});
 
         status=text("PRIVATE ASSISTANT  •  READY",12,BLUE,true); status.setGravity(Gravity.CENTER);
         status.setPadding(0,dp(16),0,dp(2)); hero.addView(status,full(-2));
@@ -231,6 +237,13 @@ public final class MainActivity extends Activity {
             i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);startActivity(i);status.setText("OPENING  •  "+name.toUpperCase(Locale.ROOT));
         }catch(SecurityException e){status.setText("ANDROID BLOCKED THIS APP");}
     }
+    private void startHandsFreeMode(){
+        if(Build.VERSION.SDK_INT<33||!SpeechRecognizer.isOnDeviceRecognitionAvailable(this)){status.setText("ON-DEVICE SPEECH RECOGNITION IS NOT AVAILABLE");return;}
+        if(checkSelfPermission(Manifest.permission.RECORD_AUDIO)!=PackageManager.PERMISSION_GRANTED){requestPermissions(new String[]{Manifest.permission.RECORD_AUDIO},HANDSFREE_PERMISSION_REQUEST);return;}
+        Intent service=new Intent(this,VoiceControlService.class);service.setAction(VoiceControlService.ACTION_START);service.putExtra("language",recognitionLanguage);
+        try{if(Build.VERSION.SDK_INT>=26)startForegroundService(service);else startService(service);status.setText("HANDS-FREE MODE STARTED  •  SAY HEY MY OWN AI");}
+        catch(Exception e){status.setText("COULD NOT START VOICE CONTROL  •  OPEN APP AND TRY AGAIN");}
+    }
     private void openAccessibilitySettings(){
         try{startActivity(new Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS));status.setText("ENABLE MY OWN AI UNDER DOWNLOADED APPS / ACCESSIBILITY");}
         catch(Exception e){status.setText("CANNOT OPEN ACCESSIBILITY SETTINGS");}
@@ -256,6 +269,6 @@ public final class MainActivity extends Activity {
         i.putExtra(RecognizerIntent.EXTRA_LANGUAGE,recognitionLanguage);i.putExtra(RecognizerIntent.EXTRA_LANGUAGE_PREFERENCE,recognitionLanguage);
         i.putExtra(RecognizerIntent.EXTRA_PREFER_OFFLINE,true);i.putExtra(RecognizerIntent.EXTRA_MAX_RESULTS,5);i.putExtra(RecognizerIntent.EXTRA_PARTIAL_RESULTS,true);speechRecognizer.startListening(i);
     }
-    @Override public void onRequestPermissionsResult(int r,String[] p,int[] g){super.onRequestPermissionsResult(r,p,g);if(r==AUDIO_PERMISSION_REQUEST&&g.length>0&&g[0]==PackageManager.PERMISSION_GRANTED)startVoiceCommand();else if(r==AUDIO_PERMISSION_REQUEST)status.setText("MICROPHONE DENIED  •  TEXT STILL WORKS");}
+    @Override public void onRequestPermissionsResult(int r,String[] p,int[] g){super.onRequestPermissionsResult(r,p,g);if(g.length>0&&g[0]==PackageManager.PERMISSION_GRANTED){if(r==AUDIO_PERMISSION_REQUEST)startVoiceCommand();else if(r==HANDSFREE_PERMISSION_REQUEST)startHandsFreeMode();}else if(r==AUDIO_PERMISSION_REQUEST||r==HANDSFREE_PERMISSION_REQUEST)status.setText("MICROPHONE DENIED  •  VOICE CONTROL NEEDS THIS PERMISSION");}
     @Override protected void onDestroy(){if(speechRecognizer!=null){speechRecognizer.destroy();speechRecognizer=null;}super.onDestroy();}
 }
