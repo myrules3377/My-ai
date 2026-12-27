@@ -3,7 +3,6 @@ from __future__ import annotations
 import sqlite3
 from datetime import datetime, timezone
 from pathlib import Path
-from typing import Iterable
 
 
 class ChatStorage:
@@ -12,11 +11,21 @@ class ChatStorage:
     def __init__(self, database_path: Path):
         self.database_path = database_path
         self.database_path.parent.mkdir(parents=True, exist_ok=True)
+        try:
+            self.database_path.parent.chmod(0o700)
+        except OSError:
+            pass
         self._initialize()
+        if self.database_path.exists():
+            try:
+                self.database_path.chmod(0o600)
+            except OSError:
+                pass
 
     def _connect(self) -> sqlite3.Connection:
         connection = sqlite3.connect(self.database_path)
         connection.row_factory = sqlite3.Row
+        connection.execute("PRAGMA foreign_keys = ON")
         return connection
 
     def _initialize(self) -> None:
