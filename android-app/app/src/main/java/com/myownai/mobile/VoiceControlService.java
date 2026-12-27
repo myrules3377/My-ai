@@ -124,6 +124,7 @@ public final class VoiceControlService extends Service {
 
     private String clean(String value) {
         return (value == null ? "" : value.toLowerCase(Locale.ROOT))
+                .replace("video chrome", "open chrome").replace("chrome video", "open chrome")
                 .replace("اگلا", "next").replace("اگلی", "next")
                 .replace("پچھلا", "previous").replace("پچھلی", "previous")
                 .replace("کھولو", "open").replace("اوپن", "open")
@@ -209,6 +210,21 @@ public final class VoiceControlService extends Service {
         if (command.equals("resume") || command.equals("continue") || command.equals("play")) {
             media(KeyEvent.KEYCODE_MEDIA_PLAY); speak("Play requested."); return;
         }
+        if (command.equals("play game") || command.equals("open game")) {
+            speak("Say the game name, for example play game Subway Surfers."); return;
+        }
+        if (command.startsWith("play game ") || command.startsWith("open game ")) {
+            String game = command.replaceFirst("^(play|open) game ", "").trim();
+            if (openApp(game)) { speak("Opening " + game); return; }
+            speak("I could not find that installed game."); return;
+        }
+        if (command.startsWith("play song ") || command.startsWith("play music ")) {
+            String query = command.replaceFirst("^play (song|music) ", "").trim();
+            if (!query.isEmpty()) {
+                openUrl("https://www.google.com/search?tbm=vid&q=" + Uri.encode(query + " song"), "Music search opened.");
+                return;
+            }
+        }
         if (command.startsWith("find ") || command.startsWith("search ")) {
             String query = command.replaceFirst("^(find|search) ", "");
             openUrl("https://www.google.com/search?q=" + Uri.encode(query), "Search opened."); return;
@@ -218,8 +234,8 @@ public final class VoiceControlService extends Service {
             emailTo = ""; emailSubject = ""; emailBody = "";
             speak("Say the recipient email address. You can say at and dot."); return;
         }
-        if (command.startsWith("open ") || command.startsWith("launch ") || command.startsWith("start ")) {
-            String app = command.replaceFirst("^(open|launch|start) ", "");
+        if (command.startsWith("open ") || command.startsWith("launch ") || command.startsWith("start ") || command.startsWith("play ")) {
+            String app = command.replaceFirst("^(open|launch|start|play) ", "");
             if (openApp(app)) { speak("Opening " + app); return; }
         }
         speak("I did not understand that command. Say it again after Hey MY OWN AI.");
