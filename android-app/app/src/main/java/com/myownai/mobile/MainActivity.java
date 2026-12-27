@@ -9,6 +9,7 @@ import android.media.AudioManager;
 import android.view.KeyEvent;
 import android.net.Uri;
 import android.provider.MediaStore;
+import android.provider.Settings;
 import android.app.SearchManager;
 import android.graphics.Color;
 import android.graphics.Typeface;
@@ -111,6 +112,9 @@ public final class MainActivity extends Activity {
         Button language=action("CHANGE VOICE LANGUAGE  •  EN / UR",false);
         LinearLayout.LayoutParams langp=full(dp(46)); langp.topMargin=dp(8); hero.addView(language,langp);
         language.setOnClickListener(v->{ nextLanguageUrdu=!nextLanguageUrdu; recognitionLanguage=nextLanguageUrdu?"ur-PK":"en-PK"; language.setText(nextLanguageUrdu?"VOICE LANGUAGE  •  URDU":"VOICE LANGUAGE  •  ENGLISH"); status.setText("VOICE LANGUAGE SET  •  "+(nextLanguageUrdu?"URDU":"ENGLISH")); });
+        Button control=action("ENABLE HANDS-FREE PHONE CONTROL",false);
+        LinearLayout.LayoutParams controlp=full(dp(48)); controlp.topMargin=dp(9); hero.addView(control,controlp);
+        control.setOnClickListener(v->openAccessibilitySettings());
 
         status=text("PRIVATE ASSISTANT  •  READY",12,BLUE,true); status.setGravity(Gravity.CENTER);
         status.setPadding(0,dp(16),0,dp(2)); hero.addView(status,full(-2));
@@ -155,6 +159,17 @@ public final class MainActivity extends Activity {
     private void handleCommand(String raw) {
         String command=normalizeVoiceCommand(raw);
         if(command.isEmpty()){status.setText("PLEASE SAY A COMMAND");return;}
+        if(command.contains("accessibility settings")||command.equals("enable phone control")){openAccessibilitySettings();return;}
+        PhoneControlService control=PhoneControlService.get();
+        if(command.equals("back")||command.equals("go back")||command.equals("previous page")){if(control!=null&&control.back())status.setText("GOING BACK");else status.setText("ENABLE ACCESSIBILITY PHONE CONTROL FIRST");return;}
+        if(command.equals("home")||command.equals("go home")){if(control!=null&&control.home())status.setText("GOING HOME");else status.setText("ENABLE ACCESSIBILITY PHONE CONTROL FIRST");return;}
+        if(command.equals("scroll down")||command.equals("page down")){if(control!=null&&control.scroll(true))status.setText("SCROLLING DOWN");else status.setText("CANNOT SCROLL THIS SCREEN");return;}
+        if(command.equals("scroll up")||command.equals("page up")){if(control!=null&&control.scroll(false))status.setText("SCROLLING UP");else status.setText("CANNOT SCROLL THIS SCREEN");return;}
+        if(command.startsWith("tap ")||command.startsWith("click ")){String target=command.replaceFirst("^(tap|click) ","").trim();if(control!=null&&control.clickText(target))status.setText("TAPPED "+target.toUpperCase(Locale.ROOT));else status.setText("BUTTON NOT FOUND OR NOT CLICKABLE");return;}
+        if(command.startsWith("type ")){String value=raw.replaceFirst("(?i)^\\s*(please\\s+)?(my own ai\\s+)?type\\s+","");if(control!=null&&control.typeText(value))status.setText("TEXT ENTERED");else status.setText("SELECT AN EDITABLE TEXT FIELD FIRST");return;}
+        if(command.equals("read screen")||command.equals("what is on screen")){if(control!=null)status.setText(control.readScreen());else status.setText("ENABLE ACCESSIBILITY PHONE CONTROL FIRST");return;}
+        if(command.equals("open notifications")){if(control!=null&&control.notifications())status.setText("OPENING NOTIFICATIONS");else status.setText("ACCESSIBILITY CONTROL NOT READY");return;}
+        if(command.equals("open quick settings")){if(control!=null&&control.quickSettings())status.setText("OPENING QUICK SETTINGS");else status.setText("ACCESSIBILITY CONTROL NOT READY");return;}
         if(isNext(command)){sendMediaKey(KeyEvent.KEYCODE_MEDIA_NEXT,"NEXT MEDIA REQUEST SENT");return;}
         if(isPrevious(command)){sendMediaKey(KeyEvent.KEYCODE_MEDIA_PREVIOUS,"PREVIOUS MEDIA REQUEST SENT");return;}
         if(command.matches("^(pause|pause music|pause video|stop music|stop video)$")){sendMediaKey(KeyEvent.KEYCODE_MEDIA_PAUSE,"PAUSE REQUEST SENT");return;}
@@ -216,6 +231,10 @@ public final class MainActivity extends Activity {
             i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);startActivity(i);status.setText("OPENING  •  "+name.toUpperCase(Locale.ROOT));
         }catch(SecurityException e){status.setText("ANDROID BLOCKED THIS APP");}
     }
+    private void openAccessibilitySettings(){
+        try{startActivity(new Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS));status.setText("ENABLE MY OWN AI UNDER DOWNLOADED APPS / ACCESSIBILITY");}
+        catch(Exception e){status.setText("CANNOT OPEN ACCESSIBILITY SETTINGS");}
+    }
     private void startVoiceCommand() {
         if(Build.VERSION.SDK_INT<33||!SpeechRecognizer.isOnDeviceRecognitionAvailable(this)){status.setText("ON-DEVICE VOICE UNAVAILABLE  •  TYPE INSTEAD");return;}
         if(checkSelfPermission(Manifest.permission.RECORD_AUDIO)!=PackageManager.PERMISSION_GRANTED){requestPermissions(new String[]{Manifest.permission.RECORD_AUDIO},AUDIO_PERMISSION_REQUEST);return;}
@@ -230,7 +249,7 @@ public final class MainActivity extends Activity {
                 for(String candidate:m){String normalized=normalizeVoiceCommand(candidate);int value=isCommandLike(normalized)?2:1;if(value>score){selected=candidate;score=value;}}
                 commandInput.setText(selected);if(isCommandLike(normalizeVoiceCommand(selected)))handleCommand(selected);else status.setText("TRANSCRIBED  •  REVIEW TEXT, THEN TAP OPEN APP");
             }else status.setText("DID NOT CATCH THAT  •  TRY AGAIN");}
-            private boolean isCommandLike(String s){return s.startsWith("open ")||s.startsWith("launch ")||s.startsWith("start ")||s.startsWith("play ")||s.startsWith("find ")||s.startsWith("search ")||isNext(s)||isPrevious(s)||s.equals("pause")||s.equals("resume");}
+            private boolean isCommandLike(String s){return s.startsWith("open ")||s.startsWith("launch ")||s.startsWith("start ")||s.startsWith("play ")||s.startsWith("find ")||s.startsWith("search ")||s.startsWith("tap ")||s.startsWith("click ")||s.startsWith("type ")||isNext(s)||isPrevious(s)||s.equals("pause")||s.equals("resume")||s.equals("back")||s.equals("go back")||s.equals("go home")||s.startsWith("scroll ")||s.equals("read screen")||s.equals("what is on screen");}
             @Override public void onPartialResults(Bundle b){ArrayList<String> p=b.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION);if(p!=null&&!p.isEmpty())commandInput.setText(p.get(0));} @Override public void onEvent(int e,Bundle b){}
         });
         Intent i=new Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH);i.putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL,RecognizerIntent.LANGUAGE_MODEL_FREE_FORM);
