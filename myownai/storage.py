@@ -118,3 +118,14 @@ class ChatStorage:
                 "SELECT 1 FROM conversations WHERE id = ?", (conversation_id,)
             ).fetchone()
             return row is not None
+
+
+    def set_title(self, conversation_id: int, title: str) -> None:
+        cleaned = title.strip()[:100] or "New conversation"
+        with self._connect() as db:
+            cursor = db.execute(
+                "UPDATE conversations SET title = ?, updated_at = ? WHERE id = ?",
+                (cleaned, self._now(), conversation_id),
+            )
+            if cursor.rowcount == 0:
+                raise ValueError(f"conversation {conversation_id} does not exist")
