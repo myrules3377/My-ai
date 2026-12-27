@@ -144,8 +144,16 @@ public final class MainActivity extends Activity {
     private String clean(String s) {
         return Normalizer.normalize(s==null?"":s,Normalizer.Form.NFD).replaceAll("\\p{M}","").toLowerCase(Locale.ROOT).replaceAll("[^a-z0-9]+"," ").trim().replaceAll("\\s+"," ");
     }
+    private String normalizeVoiceCommand(String raw) {
+        String s=raw==null?"":raw.toLowerCase(Locale.ROOT);
+        String[][] words={{"اگلا","next"},{"اگلی","next"},{"پچھلا","previous"},{"پچھلی","previous"},{"روکو","pause"},{"رکو","pause"},{"جاری","resume"},{"چلاؤ","play"},{"چلاو","play"},{"کھولو","open"},{"اوپن","open"},{"تصاویر","pictures"},{"تصویر","pictures"},{"گیلری","gallery"},{"ویڈیو","video"},{"ویڈیوز","videos"},{"گانا","song"},{"گانے","songs"},{"ڈھونڈو","find"},{"تلاش","search"}};
+        for(String[] pair:words)s=s.replace(pair[0],pair[1]);
+        s=s.replace(" agla "," next ").replace(" aglay "," next ").replace(" pichla "," previous ").replace(" pichlay "," previous ");
+        s=s.replace(" kholo "," open ").replace(" khol do "," open ").replace(" chalao "," play ").replace(" chala do "," play ");
+        return clean(s).replaceFirst("^(please )?(can you )?(my own ai )?","");
+    }
     private void handleCommand(String raw) {
-        String command=clean(raw).replaceFirst("^(please )?(can you )?(my own ai )?","");
+        String command=normalizeVoiceCommand(raw);
         if(command.isEmpty()){status.setText("PLEASE SAY A COMMAND");return;}
         if(isNext(command)){sendMediaKey(KeyEvent.KEYCODE_MEDIA_NEXT,"NEXT MEDIA REQUEST SENT");return;}
         if(isPrevious(command)){sendMediaKey(KeyEvent.KEYCODE_MEDIA_PREVIOUS,"PREVIOUS MEDIA REQUEST SENT");return;}
@@ -217,7 +225,11 @@ public final class MainActivity extends Activity {
             @Override public void onBeginningOfSpeech(){} @Override public void onRmsChanged(float v){}
             @Override public void onBufferReceived(byte[] b){} @Override public void onEndOfSpeech(){status.setText("RECOGNIZING ON THIS PHONE…");}
             @Override public void onError(int e){status.setText("VOICE ERROR  •  TYPE THE COMMAND");}
-            @Override public void onResults(Bundle b){ArrayList<String> m=b.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION);if(m!=null&&!m.isEmpty()){commandInput.setText(m.get(0));if(isCommandLike(clean(m.get(0))))handleCommand(m.get(0));else status.setText("TRANSCRIBED  •  REVIEW TEXT, THEN TAP OPEN APP");}else status.setText("DID NOT CATCH THAT  •  TRY AGAIN");}
+            @Override public void onResults(Bundle b){ArrayList<String> m=b.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION);if(m!=null&&!m.isEmpty()){
+                String selected=m.get(0); int score=-1;
+                for(String candidate:m){String normalized=normalizeVoiceCommand(candidate);int value=isCommandLike(normalized)?2:1;if(value>score){selected=candidate;score=value;}}
+                commandInput.setText(selected);if(isCommandLike(normalizeVoiceCommand(selected)))handleCommand(selected);else status.setText("TRANSCRIBED  •  REVIEW TEXT, THEN TAP OPEN APP");
+            }else status.setText("DID NOT CATCH THAT  •  TRY AGAIN");}
             private boolean isCommandLike(String s){return s.startsWith("open ")||s.startsWith("launch ")||s.startsWith("start ")||s.startsWith("play ")||s.startsWith("find ")||s.startsWith("search ")||isNext(s)||isPrevious(s)||s.equals("pause")||s.equals("resume");}
             @Override public void onPartialResults(Bundle b){ArrayList<String> p=b.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION);if(p!=null&&!p.isEmpty())commandInput.setText(p.get(0));} @Override public void onEvent(int e,Bundle b){}
         });
