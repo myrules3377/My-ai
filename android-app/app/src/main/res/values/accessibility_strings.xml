@@ -1,0 +1,3 @@
+<resources>
+    <string name="accessibility_service_description">Allows MY OWN AI to perform voice-requested navigation, scrolling, reading visible text, and interacting with supported app controls. Actions are initiated by the user.</string>
+</resources>
