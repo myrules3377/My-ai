@@ -5,6 +5,11 @@ import android.app.Activity;
 import android.content.Intent;
 import android.content.pm.PackageManager;
 import android.content.pm.ResolveInfo;
+import android.media.AudioManager;
+import android.view.KeyEvent;
+import android.net.Uri;
+import android.provider.MediaStore;
+import android.app.SearchManager;
 import android.graphics.Color;
 import android.graphics.Typeface;
 import android.graphics.drawable.GradientDrawable;
@@ -33,6 +38,8 @@ public final class MainActivity extends Activity {
     private TextView status;
     private SpeechRecognizer speechRecognizer;
     private List<ResolveInfo> launchableApps = new ArrayList<>();
+    private String recognitionLanguage = "en-PK";
+    private boolean nextLanguageUrdu = false;
 
     @Override public void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
@@ -99,8 +106,11 @@ public final class MainActivity extends Activity {
 
         Button open=action("OPEN APP   ↗",true); LinearLayout.LayoutParams op=full(dp(54)); op.topMargin=dp(13); hero.addView(open,op);
         open.setOnClickListener(v->handleCommand(commandInput.getText().toString()));
-        Button voice=action("◉   SPEAK COMMAND",false); LinearLayout.LayoutParams vp=full(dp(52)); vp.topMargin=dp(10); hero.addView(voice,vp);
+        Button voice=action("◉   SPEAK COMMAND  •  ENGLISH",false); LinearLayout.LayoutParams vp=full(dp(52)); vp.topMargin=dp(10); hero.addView(voice,vp);
         voice.setOnClickListener(v->startVoiceCommand());
+        Button language=action("CHANGE VOICE LANGUAGE  •  EN / UR",false);
+        LinearLayout.LayoutParams langp=full(dp(46)); langp.topMargin=dp(8); hero.addView(language,langp);
+        language.setOnClickListener(v->{ nextLanguageUrdu=!nextLanguageUrdu; recognitionLanguage=nextLanguageUrdu?"ur-PK":"en-PK"; language.setText(nextLanguageUrdu?"VOICE LANGUAGE  •  URDU":"VOICE LANGUAGE  •  ENGLISH"); status.setText("VOICE LANGUAGE SET  •  "+(nextLanguageUrdu?"URDU":"ENGLISH")); });
 
         status=text("PRIVATE ASSISTANT  •  READY",12,BLUE,true); status.setGravity(Gravity.CENTER);
         status.setPadding(0,dp(16),0,dp(2)); hero.addView(status,full(-2));
@@ -135,20 +145,62 @@ public final class MainActivity extends Activity {
         return Normalizer.normalize(s==null?"":s,Normalizer.Form.NFD).replaceAll("\\p{M}","").toLowerCase(Locale.ROOT).replaceAll("[^a-z0-9]+"," ").trim().replaceAll("\\s+"," ");
     }
     private void handleCommand(String raw) {
-        String command=clean(raw).replaceFirst("^(please )?(can you )?","");
-        if(command.startsWith("open ")) command=command.substring(5).trim();
-        else if(command.startsWith("launch ")) command=command.substring(7).trim();
-        else if(command.startsWith("start ")) command=command.substring(6).trim();
-        else { status.setText("TRY: OPEN WHATSAPP"); return; }
-        command=command.replaceFirst("^(my|the) ","").replaceFirst(" app$","").trim();
-        if(command.isEmpty()){status.setText("TYPE AN APP NAME FIRST");return;}
+        String command=clean(raw).replaceFirst("^(please )?(can you )?(my own ai )?","");
+        if(command.isEmpty()){status.setText("PLEASE SAY A COMMAND");return;}
+        if(isNext(command)){sendMediaKey(KeyEvent.KEYCODE_MEDIA_NEXT,"NEXT MEDIA REQUEST SENT");return;}
+        if(isPrevious(command)){sendMediaKey(KeyEvent.KEYCODE_MEDIA_PREVIOUS,"PREVIOUS MEDIA REQUEST SENT");return;}
+        if(command.matches("^(pause|pause music|pause video|stop music|stop video)$")){sendMediaKey(KeyEvent.KEYCODE_MEDIA_PAUSE,"PAUSE REQUEST SENT");return;}
+        if(command.matches("^(resume|continue|resume music|resume video)$")){sendMediaKey(KeyEvent.KEYCODE_MEDIA_PLAY,"PLAY REQUEST SENT");return;}
+        if(command.startsWith("play song ")||command.startsWith("play music ")||command.startsWith("play ")){
+            String query=command.replaceFirst("^play (song|music)? ?","").trim();
+            if(!query.isEmpty()){playMusicSearch(query);return;}
+        }
+        if(command.startsWith("find video ")||command.startsWith("search video ")||command.startsWith("find ")||command.startsWith("search ")){
+            String query=command.replaceFirst("^(find|search) (video )?","").trim();
+            if(!query.isEmpty()){searchVideoWeb(query);return;}
+        }
+        if(command.matches("^(open )?(gallery|photos|pictures|my pictures|photo gallery)$")){openMediaCollection("image");return;}
+        if(command.matches("^(open )?(videos|my videos|video files|video gallery)$")){openMediaCollection("video");return;}
+        if(command.matches("^(open )?(music player|songs|audio|my music)$")){openMediaCollection("audio");return;}
+        String app=command.replaceFirst("^(open|launch|start|play game|open game) ","").trim();
+        app=app.replaceFirst("^(my|the) ","").replaceFirst(" app$","").trim();
+        if(app.isEmpty()){status.setText("TRY: OPEN GMAIL / PLAY A SONG / FIND VIDEO CATS");return;}
         ResolveInfo best=null; String bestName=null; int bestScore=0; boolean tie=false;
         for(ResolveInfo info:launchableApps){String name=String.valueOf(info.loadLabel(getPackageManager()));String candidate=clean(name);
-            int score=candidate.equals(command)?100:candidate.startsWith(command)?80:candidate.contains(command)?60:command.contains(candidate)&&candidate.length()>2?40:0;
+            int score=candidate.equals(app)?100:candidate.startsWith(app)?80:candidate.contains(app)?60:app.contains(candidate)&&candidate.length()>2?40:0;
             if(score>bestScore){best=info;bestName=name;bestScore=score;tie=false;}else if(score>0&&score==bestScore)tie=true;}
-        if(best==null){status.setText("NO MATCH  •  CHECK THE APP NAME");return;}
-        if(tie&&bestScore<100){status.setText("MORE THAN ONE MATCH  •  TRY A FULL NAME");return;}
+        if(best==null){status.setText("NO MATCH  •  SAY THE FULL APP NAME");return;}
+        if(tie&&bestScore<100){status.setText("MORE THAN ONE MATCH  •  SAY THE FULL NAME");return;}
         launch(best.activityInfo.packageName,bestName);
+    }
+    private boolean isNext(String c){return c.equals("next")||c.contains("play next")||c.contains("next song")||c.contains("next video")||c.contains("next track")||c.contains("next file");}
+    private boolean isPrevious(String c){return c.equals("previous")||c.contains("previous song")||c.contains("previous video")||c.contains("previous track")||c.contains("previous file")||c.contains("play previous");}
+    private void sendMediaKey(int key,String message){
+        try{AudioManager am=(AudioManager)getSystemService(AUDIO_SERVICE);am.dispatchMediaKeyEvent(new KeyEvent(KeyEvent.ACTION_DOWN,key));am.dispatchMediaKeyEvent(new KeyEvent(KeyEvent.ACTION_UP,key));status.setText(message+"  •  ACTIVE PLAYER SUPPORT REQUIRED");}
+        catch(Exception e){status.setText("NO ACTIVE MEDIA PLAYER CONTROL FOUND");}
+    }
+    private void playMusicSearch(String query){
+        try{Intent i=new Intent("android.media.action.MEDIA_PLAY_FROM_SEARCH");i.putExtra(SearchManager.QUERY,query);i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+            if(i.resolveActivity(getPackageManager())!=null){startActivity(i);status.setText("MUSIC REQUEST SENT  •  "+query.toUpperCase(Locale.ROOT));}
+            else searchVideoWeb(query+" song");}
+        catch(Exception e){searchVideoWeb(query+" song");}
+    }
+    private void searchVideoWeb(String query){
+        try{String url="https://www.google.com/search?tbm=vid&q="+Uri.encode(query);
+            Intent i=new Intent(Intent.ACTION_VIEW,Uri.parse(url));
+            try{i.setPackage("com.android.chrome");startActivity(i);}
+            catch(Exception noChrome){i.setPackage(null);startActivity(i);}
+            status.setText("OPENED VIDEO SEARCH  •  "+query.toUpperCase(Locale.ROOT));}
+        catch(Exception e){status.setText("NO BROWSER AVAILABLE");}
+    }
+    private void openMediaCollection(String kind){
+        try{Intent i;
+            if(kind.equals("image")) i=new Intent(Intent.ACTION_VIEW,MediaStore.Images.Media.EXTERNAL_CONTENT_URI);
+            else if(kind.equals("video")) i=new Intent(Intent.ACTION_VIEW,MediaStore.Video.Media.EXTERNAL_CONTENT_URI);
+            else i=new Intent(Intent.ACTION_VIEW,MediaStore.Audio.Media.EXTERNAL_CONTENT_URI);
+            if(i.resolveActivity(getPackageManager())==null)i=new Intent(Intent.ACTION_GET_CONTENT).setType(kind.equals("image")?"image/*":kind.equals("video")?"video/*":"audio/*");
+            startActivity(i);status.setText("OPENING "+kind.toUpperCase(Locale.ROOT)+" FILES");
+        }catch(Exception e){status.setText("ANDROID HAS NO APP FOR THIS MEDIA TYPE");}
     }
     private void launch(String packageName,String name) {
         try{Intent i=getPackageManager().getLaunchIntentForPackage(packageName);
@@ -165,11 +217,13 @@ public final class MainActivity extends Activity {
             @Override public void onBeginningOfSpeech(){} @Override public void onRmsChanged(float v){}
             @Override public void onBufferReceived(byte[] b){} @Override public void onEndOfSpeech(){status.setText("RECOGNIZING ON THIS PHONE…");}
             @Override public void onError(int e){status.setText("VOICE ERROR  •  TYPE THE COMMAND");}
-            @Override public void onResults(Bundle b){ArrayList<String> m=b.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION);if(m!=null&&!m.isEmpty()){commandInput.setText(m.get(0));handleCommand(m.get(0));}else status.setText("DID NOT CATCH THAT  •  TRY AGAIN");}
-            @Override public void onPartialResults(Bundle b){} @Override public void onEvent(int e,Bundle b){}
+            @Override public void onResults(Bundle b){ArrayList<String> m=b.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION);if(m!=null&&!m.isEmpty()){commandInput.setText(m.get(0));if(isCommandLike(clean(m.get(0))))handleCommand(m.get(0));else status.setText("TRANSCRIBED  •  REVIEW TEXT, THEN TAP OPEN APP");}else status.setText("DID NOT CATCH THAT  •  TRY AGAIN");}
+            private boolean isCommandLike(String s){return s.startsWith("open ")||s.startsWith("launch ")||s.startsWith("start ")||s.startsWith("play ")||s.startsWith("find ")||s.startsWith("search ")||isNext(s)||isPrevious(s)||s.equals("pause")||s.equals("resume");}
+            @Override public void onPartialResults(Bundle b){ArrayList<String> p=b.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION);if(p!=null&&!p.isEmpty())commandInput.setText(p.get(0));} @Override public void onEvent(int e,Bundle b){}
         });
         Intent i=new Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH);i.putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL,RecognizerIntent.LANGUAGE_MODEL_FREE_FORM);
-        i.putExtra(RecognizerIntent.EXTRA_LANGUAGE,Locale.getDefault());i.putExtra(RecognizerIntent.EXTRA_PREFER_OFFLINE,true);speechRecognizer.startListening(i);
+        i.putExtra(RecognizerIntent.EXTRA_LANGUAGE,recognitionLanguage);i.putExtra(RecognizerIntent.EXTRA_LANGUAGE_PREFERENCE,recognitionLanguage);
+        i.putExtra(RecognizerIntent.EXTRA_PREFER_OFFLINE,true);i.putExtra(RecognizerIntent.EXTRA_MAX_RESULTS,5);i.putExtra(RecognizerIntent.EXTRA_PARTIAL_RESULTS,true);speechRecognizer.startListening(i);
     }
     @Override public void onRequestPermissionsResult(int r,String[] p,int[] g){super.onRequestPermissionsResult(r,p,g);if(r==AUDIO_PERMISSION_REQUEST&&g.length>0&&g[0]==PackageManager.PERMISSION_GRANTED)startVoiceCommand();else if(r==AUDIO_PERMISSION_REQUEST)status.setText("MICROPHONE DENIED  •  TEXT STILL WORKS");}
     @Override protected void onDestroy(){if(speechRecognizer!=null){speechRecognizer.destroy();speechRecognizer=null;}super.onDestroy();}
