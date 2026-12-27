@@ -20,7 +20,7 @@ public final class VoiceControlService extends Service {
     private TextToSpeech tts;
     private Handler handler;
     private boolean running=false, armed=false, ttsReady=false, restarting=false;
-    private String language="en-PK";
+    private String language="en-PK";\n    private int emailStep=0;\n    private String emailTo="", emailSubject="", emailBody="";
 
     @Override public void onCreate(){
         super.onCreate();
@@ -160,7 +160,7 @@ public final class VoiceControlService extends Service {
         }
         speak("I did not understand that command. Say it again after Hey MY OWN AI.");
     }
-    private boolean openApp(String wanted){
+    private void continueEmail(String spoken){\n        String value=spoken==null?"":spoken.trim();\n        if(emailStep==1){\n            emailTo=value.toLowerCase(Locale.ROOT).replace(" at ","@").replace(" dot ",".").replace(" ","");\n            if(!emailTo.matches("^[A-Z0-9._%+\\\\-]+@[A-Z0-9.-]+\\\\.[A-Z]{2,}$")){speak("That does not sound like a complete email address. Please say it again.");return;}\n            emailStep=2;speak("What should the email subject be?");return;\n        }\n        if(emailStep==2){emailSubject=value;emailStep=3;speak("Now dictate the email message. Say finish email when you are done.");return;}\n        if(emailStep==3){\n            String lower=value.toLowerCase(Locale.ROOT);\n            if(lower.equals("finish email")||lower.equals("finish")||lower.equals("done")){\n                try{Uri uri=Uri.parse("mailto:"+Uri.encode(emailTo)+"?subject="+Uri.encode(emailSubject)+"&body="+Uri.encode(emailBody));\n                    Intent mail=new Intent(Intent.ACTION_SENDTO,uri);mail.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);startActivity(mail);\n                    emailStep=0;speak("Your email draft is ready in your email app. Please review it and press send yourself.");\n                }catch(Exception e){emailStep=0;speak("I could not open an email app.");}return;\n            }\n            emailBody+=(emailBody.isEmpty()?"":" ")+value;\n            speak("Added. Continue dictating, or say finish email.");\n        }\n    }\n    private boolean openApp(String wanted){
         Intent q=new Intent(Intent.ACTION_MAIN);q.addCategory(Intent.CATEGORY_LAUNCHER);
         List<ResolveInfo> apps;
         if(Build.VERSION.SDK_INT>=33)apps=getPackageManager().queryIntentActivities(q,PackageManager.ResolveInfoFlags.of(0));
