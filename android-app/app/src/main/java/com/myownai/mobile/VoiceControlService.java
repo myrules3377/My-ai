@@ -215,8 +215,10 @@ public final class VoiceControlService extends Service {
         }
         if (command.startsWith("play game ") || command.startsWith("open game ")) {
             String game = command.replaceFirst("^(play|open) game ", "").trim();
-            if (openApp(game)) { speak("Opening " + game); return; }
-            speak("I could not find that installed game."); return;
+            int result = openApp(game);
+            if (result > 0) { speak("Opening " + game); return; }
+            speak(result < 0 ? "More than one app matches. Please say the full app name." : "I could not find that installed game.");
+            return;
         }
         if (command.startsWith("play song ") || command.startsWith("play music ")) {
             String query = command.replaceFirst("^play (song|music) ", "").trim();
@@ -235,8 +237,10 @@ public final class VoiceControlService extends Service {
             speak("Say the recipient email address. You can say at and dot."); return;
         }
         if (command.startsWith("open ") || command.startsWith("launch ") || command.startsWith("start ") || command.startsWith("play ")) {
-            String app = command.replaceFirst("^(open|launch|start|play) ", "");
-            if (openApp(app)) { speak("Opening " + app); return; }
+            String app = command.replaceFirst("^(open|launch|start|play) ", "").trim();
+            int result = openApp(app);
+            if (result > 0) { speak("Opening " + app); return; }
+            if (result < 0) { speak("More than one app matches. Please say the full app name."); return; }
         }
         speak("I did not understand that command. Say it again after Hey MY OWN AI.");
     }
@@ -277,7 +281,13 @@ public final class VoiceControlService extends Service {
         }
     }
 
-    private boolean openApp(String wanted) {
+    // Returns 1 when launched, 0 when no app matches, and -1 when the
+    // spoken name is ambiguous. Never launch an arbitrary partial match.
+    private int openApp(String wanted) {
+        String target = wanted == null ? "" : wanted.toLowerCase(Locale.ROOT)
+                .replaceAll("[^\\p{L}\\p{N}]+", " ").trim().replaceAll("\\s+", " ");
+        if (target.isEmpty()) return 0;
+
         Intent query = new Intent(Intent.ACTION_MAIN);
         query.addCategory(Intent.CATEGORY_LAUNCHER);
         List<ResolveInfo> apps;
@@ -286,17 +296,39 @@ public final class VoiceControlService extends Service {
         } else {
             apps = getPackageManager().queryIntentActivities(query, 0);
         }
+
+        ResolveInfo best = null;
+        int bestScore = 0;
+        boolean tied = false;
         for (ResolveInfo app : apps) {
-            String label = app.loadLabel(getPackageManager()).toString().toLowerCase(Locale.ROOT);
-            if (label.equals(wanted) || label.contains(wanted) || wanted.contains(label)) {
-                Intent launch = getPackageManager().getLaunchIntentForPackage(app.activityInfo.packageName);
-                if (launch != null) {
-                    launch.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
-                    try { startActivity(launch); return true; } catch (Exception ignored) {}
-                }
+            if (app.activityInfo == null || getPackageName().equals(app.activityInfo.packageName)) continue;
+            String label = app.loadLabel(getPackageManager()).toString().toLowerCase(Locale.ROOT)
+                    .replaceAll("[^\\p{L}\\p{N}]+", " ").trim().replaceAll("\\s+", " ");
+            int score = label.equals(target) ? 100
+                    : label.startsWith(target) ? 80
+                    : label.contains(target) ? 60
+                    : target.contains(label) && label.length() > 2 ? 40 : 0;
+            if (score > bestScore) {
+                best = app;
+                bestScore = score;
+                tied = false;
+            } else if (score > 0 && score == bestScore
+                    && best != null && !best.activityInfo.packageName.equals(app.activityInfo.packageName)) {
+                tied = true;
             }
         }
-        return false;
+        if (best == null) return 0;
+        if (tied && bestScore < 100) return -1;
+
+        Intent launch = getPackageManager().getLaunchIntentForPackage(best.activityInfo.packageName);
+        if (launch == null) return 0;
+        launch.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+        try {
+            startActivity(launch);
+            return 1;
+        } catch (Exception ignored) {
+            return 0;
+        }
     }
 
     private void openUrl(String url, String reply) {
