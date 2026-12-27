@@ -29,10 +29,10 @@ import java.util.concurrent.Executors
  * This screen deliberately contains no network client or AI-server endpoint.
  */
 class LocalChatActivity : Activity() {
-    private val bg = Color.rgb(8, 9, 13)
-    private val panel = Color.rgb(20, 23, 32)
-    private val gold = Color.rgb(255, 200, 87)
-    private val muted = Color.rgb(154, 163, 178)
+    private val bg = Color.rgb(7, 10, 18)
+    private val panel = Color.rgb(17, 27, 43)
+    private val gold = Color.rgb(85, 200, 255)
+    private val muted = Color.rgb(145, 163, 184)
     private val worker = Executors.newSingleThreadExecutor()
     private var engine: Engine? = null
     private var conversation: Conversation? = null
@@ -57,28 +57,28 @@ class LocalChatActivity : Activity() {
             setBackgroundColor(bg)
         }
         val title = TextView(this).apply {
-            text = "LOCAL AI CHAT"
+            text = "MY OWN AI  /  CHAT"
             textSize = 22f
             setTextColor(Color.WHITE)
             setTypeface(null, android.graphics.Typeface.BOLD)
         }
         root.addView(title)
         val subtitle = TextView(this).apply {
-            text = "On-device inference · No AI server · No external AI API"
+            text = "PRIVATE LOCAL INTELLIGENCE  •  NO AI SERVER"
             textSize = 12f
             setTextColor(gold)
             setPadding(0, dp(5), 0, dp(12))
         }
         root.addView(subtitle)
         status = TextView(this).apply {
-            text = "Import a compatible .litertlm model to begin."
+            text = "IMPORT A COMPATIBLE LOCAL MODEL TO BEGIN"
             textSize = 13f
             setTextColor(muted)
             setPadding(0, dp(4), 0, dp(10))
         }
         root.addView(status)
         importButton = Button(this).apply {
-            text = "IMPORT LOCAL MODEL"
+            text = "＋  IMPORT LOCAL MODEL"
             isAllCaps = false
             setOnClickListener { chooseModel() }
         }
@@ -109,7 +109,7 @@ class LocalChatActivity : Activity() {
         inputParams.topMargin = dp(12)
         root.addView(input, inputParams)
         sendButton = Button(this).apply {
-            text = "SEND TO LOCAL AI"
+            text = "SEND MESSAGE  →"
             isAllCaps = false
             isEnabled = false
             setOnClickListener { sendMessage() }
