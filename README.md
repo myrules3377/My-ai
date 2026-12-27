@@ -10,13 +10,15 @@ MY OWN AI is being built as a local-first assistant. It does not use OpenAI, Gem
 - No hosted model inference.
 - See the Python setup below.
 
-### Part 2 — Android phone integration (in progress)
+### Part 2 — Android phone integration (redesign and launcher upgrade)
 A standalone Android companion app is in `android-app/`.
-- Text commands: `Open TikTok`, `Open Gmail`, and `Open YouTube`.
-- Voice commands use Android's on-device speech recognizer when the device provides one.
-- Only an explicit allowlist of app-launch commands is supported; it does not run arbitrary shell commands.
-- The app manifest has no INTERNET permission. The app launcher itself does not send chat or command text to an AI service.
-- Android may not have an on-device speech recognition language pack/service installed. In that case, voice input reports that it is unavailable and text commands remain usable.
+- Premium midnight-and-gold interface and custom adaptive launcher icon.
+- Text commands support `Open <app name>`, `Launch <app name>`, and `Start <app name>`.
+- The launcher discovers installed apps that expose a normal Android launcher activity, rather than relying on a fixed TikTok/Gmail/YouTube list.
+- The app list also shows launchable apps; tapping an entry opens it.
+- Voice commands use Android's on-device speech recognizer when available and permission is granted.
+- App discovery uses Android's launcher-intent package visibility query; it does not request broad `QUERY_ALL_PACKAGES` access.
+- No external AI API is used. Android may restrict system, work-profile, hidden, or non-launchable apps, and speech recognition availability depends on device language support.
 
 #### Build the Android app
 Open `android-app/` as a Gradle project in Android Studio, or build with Gradle 8.9 and Android SDK 35:
@@ -25,7 +27,7 @@ Open `android-app/` as a Gradle project in Android Studio, or build with Gradle 
 gradle -p android-app :app:assembleDebug
 ```
 
-The application ID is `com.myownai.mobile`. Install the generated debug APK on an Android device to test app launching. TikTok, Gmail, and YouTube must be installed for their respective commands to work.
+The application ID is `com.myownai.mobile`. Install the debug APK on an Android device and test commands against apps actually installed on that phone.
 
 ## Python local chat setup
 
