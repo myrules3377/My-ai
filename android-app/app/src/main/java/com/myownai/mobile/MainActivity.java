@@ -33,7 +33,8 @@ import java.util.List;
 import java.util.Locale;
 
 public final class MainActivity extends Activity {
-    private static final int AUDIO_PERMISSION_REQUEST = 41;\n    private static final int HANDSFREE_PERMISSION_REQUEST = 42;
+    private static final int AUDIO_PERMISSION_REQUEST = 41;
+    private static final int HANDSFREE_PERMISSION_REQUEST = 42;
     private static final int BG = 0xFF070A12, PANEL = 0xFF111827, BLUE = 0xFF55C8FF, SILVER = 0xFFE7F0FA, MUTED = 0xFF91A3B8;
     private EditText commandInput;
     private TextView status;
