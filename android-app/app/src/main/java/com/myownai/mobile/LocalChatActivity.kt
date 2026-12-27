@@ -206,8 +206,9 @@ class LocalChatActivity : Activity() {
         worker.execute {
             try {
                 runBlocking {
-                    activeConversation.sendMessageStream(prompt).collect { token ->
-                        runOnUiThread { appendText(token.toString()) }
+                    activeConversation.sendMessageAsync(prompt).collect { message ->
+                        val chunk = message.toString()
+                        runOnUiThread { appendText(chunk) }
                     }
                 }
                 runOnUiThread {
