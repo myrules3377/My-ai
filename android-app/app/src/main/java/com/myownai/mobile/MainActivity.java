@@ -78,6 +78,8 @@ public final class MainActivity extends Activity {
         open.setOnClickListener(v -> handleCommand(commandInput.getText().toString()));
         Button voice = button("◉   SPEAK COMMAND", false); LinearLayout.LayoutParams vp = full(dp(50)); vp.topMargin = dp(9); hero.addView(voice, vp);
         voice.setOnClickListener(v -> startVoiceCommand());
+        Button localChat = button("✦   OPEN LOCAL AI CHAT", false); LinearLayout.LayoutParams lp = full(dp(50)); lp.topMargin = dp(9); hero.addView(localChat, lp);
+        localChat.setOnClickListener(v -> startActivity(new Intent(this, LocalChatActivity.class)));
         status = label("Loading your apps…", 13, GOLD, false); LinearLayout.LayoutParams sp = full(-2); sp.topMargin = dp(15); hero.addView(status, sp);
         LinearLayout section = new LinearLayout(this); section.setPadding(0, dp(26), 0, dp(12)); section.addView(label("YOUR INSTALLED APPS", 13, Color.WHITE, true)); root.addView(section);
         appList = new LinearLayout(this); appList.setOrientation(1); root.addView(appList, full(-2));
