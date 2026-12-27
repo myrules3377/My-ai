@@ -16,18 +16,10 @@ public final class PhoneControlService extends AccessibilityService {
     @Override protected void onServiceConnected() {
         super.onServiceConnected();
         instance=this;
-        AccessibilityServiceInfo info=getServiceInfo();
-        if(info!=null){
-            info.eventTypes=AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED
-                    | AccessibilityEvent.TYPE_WINDOW_CONTENT_CHANGED
-                    | AccessibilityEvent.TYPE_VIEW_SCROLLED;
-            info.feedbackType=AccessibilityServiceInfo.FEEDBACK_GENERIC;
-            info.flags=AccessibilityServiceInfo.FLAG_REPORT_VIEW_IDS
-                    | AccessibilityServiceInfo.FLAG_RETRIEVE_INTERACTIVE_WINDOWS
-                    | AccessibilityServiceInfo.FLAG_INCLUDE_NOT_IMPORTANT_VIEWS;
-            info.notificationTimeout=120;
-            setServiceInfo(info);
-        }
+        // Keep the manifest's minimal accessibility configuration.
+        // Do not dynamically enable view-ID reporting, cross-window retrieval,
+        // or unimportant-view collection: phone commands only need the active
+        // window's visible text and controls.
     }
     @Override public void onAccessibilityEvent(AccessibilityEvent event) {}
     @Override public void onInterrupt() {}
