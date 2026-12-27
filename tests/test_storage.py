@@ -41,3 +41,11 @@ def test_unknown_conversation_is_rejected(tmp_path):
         pass
     else:
         raise AssertionError("Unknown conversation should be rejected")
+
+
+
+def test_title_can_be_updated(tmp_path):
+    store = ChatStorage(tmp_path / "test.db")
+    conversation_id = store.create_conversation()
+    store.set_title(conversation_id, "My first chat")
+    assert store.list_conversations()[0]["title"] == "My first chat"
